@@ -27,34 +27,22 @@ from rules import day_name, meal_type
 
 
 def cafe_stats(orders):
-    """Обчислити статистику кафе для списку замовлень.
+    revenue_by_day = {}
+    for order in orders:
+        day = day_name(order.time)
+        revenue_by_day[day] = revenue_by_day.get(day, 0) + order.bill
 
-    Args:
-        orders: Список ``Order``. Він може бути порожнім.
+    revenue = sum(order.bill for order in orders)
+    best_day = None
+    for day in DAYS:
+        if day in revenue_by_day and (best_day is None or revenue_by_day[day] > revenue_by_day[best_day]):
+            best_day = day
+    by_meal = dict(Counter(meal_type(order.time.hour) for order in orders).most_common())
 
-    Returns:
-        Словник із точно такими ключами:
-
-        - ``"orders"`` — кількість замовлень;
-        - ``"revenue"`` — сума чеків, округлена до двох знаків;
-        - ``"average"`` — середній чек до двох знаків або ``0.0``;
-        - ``"best_day"`` — день із найбільшим виторгом або ``None``;
-        - ``"by_meal"`` — кількість замовлень за типом прийому їжі,
-          від більшої кількості до меншої.
-
-    Рекомендована декомпозиція задачі:
-        1. Одним проходом накопичити виторг за кожним днем у словнику.
-        2. Обчислити загальний виторг.
-        3. Безпечно обчислити середнє для порожнього списку.
-        4. Вибрати найкращий день, перебираючи ``DAYS`` у стабільному
-           порядку. Це визначає результат у разі однакового виторгу.
-        5. Порахувати типи прийому їжі через ``Counter``.
-        6. Побудувати й повернути новий словник результату.
-
-    Граничний випадок:
-        Для порожнього списку поверніть нулі, ``best_day=None`` і порожній
-        ``by_meal``. Не допускайте ділення на нуль.
-
-    Складність: очікується лінійний час ``O(n)`` від кількості замовлень.
-    """
-    raise NotImplementedError("частина 4: напиши cafe_stats()")
+    return {
+        "orders": len(orders),
+        "revenue": round(revenue, 2),
+        "average": round(revenue / len(orders), 2) if orders else 0.0,
+        "best_day": best_day,
+        "by_meal": by_meal
+    }
