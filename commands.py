@@ -36,166 +36,66 @@ from taxi import delivery_index, top_districts, voucher_pair
 
 
 def next_id(orders):
-    """Обчислити номер для наступного замовлення.
-
-    Args:
-        orders: Поточний список ``Order``.
-
-    Returns:
-        Найбільший наявний ``order.id`` плюс один. Для порожнього списку
-        повертає 1.
-
-    Не використовуйте ``len(orders) + 1``: після видалення або отримання
-    несуцільних номерів це може створити дублікат. Функція не змінює стан.
-    """
-    raise NotImplementedError("частина 6: напиши next_id()")
+    return max((order.id for order in orders), default = 0) + 1
 
 
 def add_order(orders, deliveries, line):
-    """Додати одне замовлення з текстового рядка каси.
+    order = parse_order(line, next_id(orders))
+    orders.append(order)
 
-    Args:
-        orders: Змінюваний список замовлень.
-        deliveries: Поточні доставки; у цьому сценарії не змінюються.
-        line: Рядок формату каси для ``parse_order``.
-
-    Returns:
-        Рядок виду ``"Замовлення №1: пт, вечеря, 540.00 грн"``.
-
-    Кроки:
-        1. Отримати новий номер через ``next_id``.
-        2. Передати рядок і номер у ``parse_order``.
-        3. Додати валідний ``Order`` до ``orders``.
-        4. Для відповіді використати ``day_name`` і ``meal_type``.
-
-    Якщо парсер підняв ``ValueError``, не додавайте нічого до списку.
-    """
-    raise NotImplementedError("частина 6: напиши add_order()")
+    return f"Замовлення №{order.id}: {day_name(order.time)}, {meal_type(order.time.hour)}, {order.bill:.2f} грн"
 
 
 def import_kasa(orders, deliveries, lines):
-    """Імпортувати всі валідні рядки каси, не зупиняючись на помилці.
-
-    Args:
-        orders: Змінюваний список замовлень.
-        deliveries: Поточні доставки; не змінюються.
-        lines: Послідовність непорожніх текстових рядків каси.
-
-    Returns:
-        Багаторядковий звіт. Перший рядок має формат
-        ``"Імпортовано: 4, пропущено: 5"``. Далі — по одному рядку
-        ``"  рядок 3: пояснення"`` для кожної помилки.
-
-    Кроки:
-        1. Перебирати рядки з нумерацією від 1.
-        2. Для кожного рядка отримувати актуальний ``next_id``.
-        3. У ``try`` розбирати й додавати правильне замовлення.
-        4. Перехоплювати лише ``ValueError`` конкретного рядка.
-        5. Накопичувати пояснення, а не зупиняти весь імпорт.
-        6. Наприкінці сформувати один рядок результату через ``join``.
-
-    Важливий інваріант: невалідний рядок не займає номер замовлення.
-    """
-    raise NotImplementedError("частина 6: напиши import_kasa()")
+    added = 0
+    errors = []
+    for number, line in enumerate(lines, start=1):
+        try:
+            orders.append(parse_order(line, next_id(orders)))
+            added += 1
+        except ValueError as error:
+            errors.append(f"  рядок {number}: {error}")
+    return "\n".join([f"Імпортовано: {added}, пропущено: {len(errors)}"] + errors)
 
 
 def add_delivery(orders, deliveries, fields):
-    """Додати доставку до наявного замовлення.
+    delivery = parse_delivery(fields)
+    exist_order_ids = {order.id for order in orders}
+    if delivery.order_id not in exist_order_ids:
+        raise ValueError(f"замовлення №{delivery.order_id} немає")
+    if delivery.order_id in delivery_index(deliveries):
+        raise ValueError(f"замовлення №{delivery.order_id} вже має доставку")
+    deliveries.append(delivery)
 
-    Args:
-        orders: Поточні замовлення.
-        deliveries: Змінюваний список доставок.
-        fields: Чотири текстові аргументи для ``parse_delivery``.
-
-    Returns:
-        Рядок виду ``"Доставка №1: Оболонь, 230 грн, водій D-3"``.
-
-    Raises:
-        ValueError: Для неправильних полів; якщо замовлення з таким
-        номером не існує; якщо воно вже має доставку.
-
-    Кроки:
-        1. Отримати валідний ``Delivery`` через ``parse_delivery``.
-        2. Побудувати множину номерів наявних замовлень.
-        3. Перевірити існування пов'язаного замовлення.
-        4. Через ``delivery_index`` перевірити унікальність доставки.
-        5. Лише після всіх перевірок змінити ``deliveries``.
-
-    Функція захищає два системні інваріанти: доставка не існує без
-    замовлення, а одне замовлення не має двох доставок.
-    """
-    raise NotImplementedError("частина 6: напиши add_delivery()")
+    return f"Доставка №{delivery.order_id}: {delivery.district}, {delivery.fare} грн, водій {delivery.driver}"
 
 
 def find_order(orders, deliveries, order_id):
-    """Знайти замовлення та пов'язану з ним доставку.
+    by_id = {order.id: order for order in orders}
+    if order_id not in by_id:
+        raise ValueError(f"замовлення №{order_id} немає")
+    order = by_id[order_id]
+    delivery = delivery_index(deliveries).get(order_id)
+    where = f"{delivery.district} ({delivery.fare} грн)" if delivery else "немає"
 
-    Args:
-        orders: Поточні замовлення.
-        deliveries: Поточні доставки.
-        order_id: Цілий номер шуканого замовлення.
-
-    Returns:
-        Один форматований рядок із датою, сумою, кількістю гостей і
-        доставкою. Якщо доставки немає, рядок закінчується
-        ``"доставка: немає"``.
-
-    Raises:
-        ValueError: Якщо замовлення з ``order_id`` не існує.
-
-    Метод:
-        Побудувати словник замовлень за ``id`` і використати
-        ``delivery_index``. Пошук і форматування — різні кроки. Функція
-        лише читає дані й не повинна змінювати списки.
-    """
-    raise NotImplementedError("частина 6: напиши find_order()")
+    return f"№{order.id} {order.time:%Y-%m-%d %H:%M}, {order.bill:.2f} грн, гостей: {order.guests}, доставка: {where}"
 
 
 def report(orders, deliveries):
-    """Побудувати спільний п'ятирядковий звіт кафе й таксі.
-
-    Args:
-        orders: Поточні замовлення.
-        deliveries: Поточні доставки.
-
-    Returns:
-        Рядок точно з п'яти рядків. Приклад::
-
-            Замовлень: 4, з доставкою: 3
-            Кафе: 3040.00 грн, середній чек 760.00 грн, найкращий день: нд
-            Таксі: 700 грн за доставки
-            Райони: Оболонь 2, Поділ 1
-            Разом: 3740.00 грн
-
-    Кроки:
-        1. Отримати статистику через ``cafe_stats``.
-        2. Порахувати суму ``fare`` всіх доставок.
-        3. Отримати райони через ``top_districts`` і відформатувати їх.
-        4. Для порожнього рейтингу показати символ ``—``.
-        5. Скласти виторг кафе й таксі.
-        6. З'єднати рівно п'ять рядків символом нового рядка.
-
-    Не дублюйте всередині алгоритми ``cafe_stats`` або ``top_districts``.
-    Для порожніх даних звіт також повинен бути валідним.
-    """
-    raise NotImplementedError("частина 6: напиши report()")
+    stats = cafe_stats(orders)
+    taxi_total = sum(delivery.fare for delivery in deliveries)
+    districts = ", ".join(f"{name} {count}" for name, count in top_districts(deliveries))
+    return "\n".join([
+        f"Замовлень: {stats['orders']}, з доставкою: {len(deliveries)}",
+        f"Кафе: {stats['revenue']:.2f} грн, середній чек {stats['average']:.2f} грн, найкращий день: {stats['best_day'] or '—'}",
+        f"Таксі: {taxi_total} грн за доставки",
+        f"Райони: {districts or '—'}",
+        f"Разом: {stats['revenue'] + taxi_total:.2f} грн",
+    ])
 
 
 def voucher(orders, deliveries, amount):
-    """Представити результат пошуку двох доставок на суму ваучера.
-
-    Args:
-        orders: Поточні замовлення; контракт команди зберігає цей аргумент,
-            хоча для пошуку пари він не потрібний.
-        deliveries: Поточні доставки.
-        amount: Цільова ціла сума.
-
-    Returns:
-        ``"Ваучер 500 грн: доставки замовлень №1 і №3"`` для знайденої
-        пари або ``"Ваучер 500 грн: такої пари немає"``.
-
-    Метод:
-        Викликати ``voucher_pair`` і лише відформатувати один із двох
-        можливих результатів. Алгоритм Two Sum тут повторювати не треба.
-    """
-    raise NotImplementedError("частина 6: напиши voucher()")
+    pair = voucher_pair(deliveries, amount)
+    if pair is None:
+        return f"Ваучер {amount} грн: такої пари немає"
+    return f"Ваучер {amount} грн: доставки замовлень №{pair[0]} і №{pair[1]}"
