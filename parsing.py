@@ -28,60 +28,49 @@ from models import Delivery, Order
 
 
 def parse_order(line, order_id):
-    """Перетворити один рядок каси на валідне замовлення.
+    fields = line.split(";")
+    if len(fields) != 4:
+        raise ValueError(f"Expected 4 fields, got {len(fields)}")
+    time_text, bill_text, tip_text, size_text = fields
+    timestamp = datetime.strptime(time_text, "%Y-%m-%d %H:%M")
 
-    Args:
-        line: Рядок формату ``ДАТА І ЧАС;СУМА;ЧАЙОВІ;ГОСТІ``. Наприклад,
-            ``"2024-07-19 18:30;540.00;50;2"``.
-        order_id: Уже визначений унікальний номер нового замовлення.
+    try:
+        bill, tip, size = float(bill_text), float(tip_text), int(size_text)
+    except ValueError:
+        raise ValueError(f"Expected float/int value, got bill: {bill_text}, tip: {tip_text}, size: {size_text}")
+    if bill <= 0:
+        raise ValueError(f"Bill must be positive, got {bill}")
+    if tip < 0:
+        raise ValueError(f"Tip must be positive, got {tip}")
+    if size < 1:
+        raise ValueError(f"No guest in the check, got {size}")
 
-    Returns:
-        ``Order`` із ``datetime`` у полі ``time``, числами у фінансових
-        полях і переданим ``order_id``.
-
-    Raises:
-        ValueError: Якщо полів не чотири; дата не відповідає формату
-        ``%Y-%m-%d %H:%M``; число неможливо перетворити; ``bill <= 0``;
-        ``tip < 0`` або ``guests < 1``.
-
-    Порядок реалізації:
-        1. Розділити рядок символом ``;``.
-        2. Перевірити рівно чотири поля.
-        3. Розібрати дату через ``datetime.strptime``.
-        4. Перетворити суму й чайові на ``float``, гостей — на ``int``.
-        5. Перевірити діапазони значень.
-        6. Повернути ``Order``.
-
-    Важливо: десятковий роздільник у вхідному форматі — крапка. Рядок із
-    ``540,00`` має вважатися неправильним, а не мовчки виправлятися.
-    """
-    raise NotImplementedError("частина 2: напиши parse_order()")
-
+    return Order(
+        id = order_id,
+        bill = bill,
+        tip = tip,
+        guests = size,
+        time = timestamp
+    )
 
 def parse_delivery(fields):
-    """Перетворити аргументи команди на валідну доставку.
+    if len(fields) != 4:
+        raise ValueError(f"Expected 4 fields, got {len(fields)}")
 
-    Args:
-        fields: Список із чотирьох рядків у порядку
-            ``НОМЕР_ЗАМОВЛЕННЯ, РАЙОН, ВАРТІСТЬ, ВОДІЙ``.
+    order_id, district, fare, driver = [data.strip() for data in fields]
 
-    Returns:
-        ``Delivery``. Наприклад, ``["1", "Оболонь", "230", "D-3"]``
-        має дати ``Delivery(1, "Оболонь", 230, "D-3")``.
+    if not order_id.isdigit() or (not fare.isdigit()):
+        raise ValueError(f"Expected integer value, got {order_id} or {fare}")
 
-    Raises:
-        ValueError: Якщо кількість полів не дорівнює чотирьом; номер або
-        вартість не є цілими числами; ``fare <= 0``; район або водій
-        порожні після видалення пробілів.
+    order_id, fare = int(order_id), int(fare)
+    if not fare > 0:
+        raise ValueError(f"Expected positive float value, got {fare}")
+    if not district or (not driver):
+        raise ValueError(f"Expected string value, got {district} or {driver}")
 
-    Порядок реалізації:
-        1. Перевірити кількість аргументів до розпакування.
-        2. Прибрати зовнішні пробіли з усіх полів.
-        3. Перетворити номер і вартість на ``int``.
-        4. Перевірити позитивну вартість і непорожні текстові поля.
-        5. Повернути ``Delivery``.
-
-    Ця функція перевіряє лише самі поля доставки. Існування замовлення та
-    відсутність іншої доставки перевіряє команда ``add_delivery``.
-    """
-    raise NotImplementedError("частина 2: напиши parse_delivery()")
+    return Delivery(
+        order_id = order_id,
+        district = district,
+        fare = fare,
+        driver = driver
+    )
