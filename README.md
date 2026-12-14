@@ -522,3 +522,79 @@ python check.py all    # усі частини та інтеграційна с�
 
 Для проведення capstone за два заняття викладач може використати
 окремий сценарій [`TEACHING_GUIDE.md`](TEACHING_GUIDE.md).
+
+# Results:
+```bash
+python app.py import kasa_2024_07.txt
+
+Імпортовано: 4, пропущено: 5
+  рядок 3: Expected float/int value, got bill: 540,00, tip: 40, size: 3
+  рядок 5: Expected 4 fields, got 2
+  рядок 6: day is out of range for month
+  рядок 7: Bill must be positive, got -120.0
+  рядок 8: No guest in the check, got 0
+```
+
+```bash
+python app.py add-order "2024-07-22 12:40;310.00;20;1"
+
+Замовлення №5: пн, обід, 310.00 грн
+```
+
+```bash
+python app.py add-delivery 1 Оболонь 230 D-3
+
+Доставка №1: Оболонь, 230 грн, водій D-3
+```
+
+```bash
+python app.py find 1
+
+№1 2024-07-19 18:30, 540.00 грн, гостей: 2, доставка: Оболонь (230 грн)
+```
+
+```bash
+python app.py report
+
+Замовлень: 5, з доставкою: 1
+Кафе: 3350.00 грн, середній чек 670.00 грн, найкращий день: нд
+Таксі: 230 грн за доставки
+Райони: Оболонь 1
+Разом: 3580.00 грн
+```
+
+```bash
+python app.py voucher 500
+
+Ваучер 500 грн: такої пари немає
+```
+
+```bash
+python check.py all
+
+Частина 1: rules.py — день тижня і прийом їжі
+  test_meal_type_borders: OK
+  test_day_name: OK
+Частина 2: parsing.py — розбір замовлення і доставки
+  test_parse_order: OK
+  test_parse_delivery: OK
+Частина 3: storage.py — збереження стану в JSON
+  test_round_trip: OK
+  test_missing_and_broken_file: OK
+Частина 4: cafe.py — статистика кафе
+  test_cafe_stats: OK
+  test_empty: OK
+Частина 5: taxi.py — індекс, райони, ваучер
+  test_delivery_index: OK
+  test_top_districts: OK
+  test_voucher_pair: OK
+Частина 6: commands.py — команди системи
+  test_next_id_and_add_order: OK
+  test_import_kasa: OK
+  test_add_delivery: OK
+  test_find_order: OK
+  test_report_and_voucher: OK
+Сесія адміністратора: уся система разом
+  test_session: OK
+✅ Система працює!
+```
