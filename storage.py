@@ -32,63 +32,54 @@ from models import Delivery, Order
 
 
 def save_state(path, orders, deliveries):
-    """Записати поточний стан у JSON-файл.
+    data = {
+        "orders": [
+            {
+                "id": order.id,
+                "time": order.time.isoformat(),
+                "bill": order.bill,
+                "tip": order.tip,
+                "guests": order.guests
+            } for order in orders
+        ],
+        "deliveries": [
+            {
+                "order_id": delivery.order_id,
+                "district": delivery.district,
+                "fare": delivery.fare,
+                "driver": delivery.driver
+            } for delivery in deliveries
+        ]
+    }
 
-    Args:
-        path: Шлях до файла стану.
-        orders: Список об'єктів ``Order``.
-        deliveries: Список об'єктів ``Delivery``.
-
-    Returns:
-        ``None``. Результатом функції є оновлений файл на диску.
-
-    Формат файла::
-
-        {
-          "orders": [
-            {"id": ..., "time": ..., "bill": ..., "tip": ..., "guests": ...}
-          ],
-          "deliveries": [
-            {"order_id": ..., "district": ..., "fare": ..., "driver": ...}
-          ]
-        }
-
-    Порядок реалізації:
-        1. Побудувати список словників замовлень.
-        2. Перетворити ``Order.time`` на ISO-рядок через ``isoformat()``.
-        3. Побудувати список словників доставок.
-        4. Записати кореневий словник через ``json.dump``.
-
-    Обов'язкові параметри запису: UTF-8, ``ensure_ascii=False`` для
-    читабельної кирилиці та ``indent=2`` для читабельного файла.
-    """
-    raise NotImplementedError("частина 3: напиши save_state()")
-
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(data, file, ensure_ascii=False, indent=2)
 
 def load_state(path):
-    """Відновити стан із файла, створеного ``save_state``.
+    try:
+        with open(path, "r") as file:
+            data = json.load(file)
+    except FileNotFoundError:
+        return [], []
+    except json.JSONDecodeError as error:
+        raise ValueError(f"файл даних пошкоджено: {error}")
 
-    Args:
-        path: Шлях до JSON-файла стану.
+    orders = [
+        Order(
+            id = item["id"],
+            time = datetime.fromisoformat(item["time"]),
+            bill = item["bill"],
+            tip = item["tip"],
+            guests = item["guests"]
+        ) for item in data["orders"]
+    ]
+    deliveries = [
+        Delivery(
+            order_id = item["order_id"],
+            district = item["district"],
+            fare = item["fare"],
+            driver = item["driver"]
+        ) for item in data["deliveries"]
+    ]
 
-    Returns:
-        Кортеж ``(orders, deliveries)``, де обидва елементи — списки
-        відповідних моделей.
-
-    Raises:
-        ValueError: Якщо файл існує, але містить синтаксично неправильний
-        JSON. Повідомлення має починатися з ``"файл даних пошкоджено:"``.
-
-    Порядок реалізації:
-        1. Спробувати відкрити файл у UTF-8 і прочитати ``json.load``.
-        2. Для відсутнього файла повернути ``([], [])`` — це нормальний
-           перший запуск, а не аварія.
-        3. Перетворити кожен словник замовлення на ``Order``.
-        4. Відновити дату через ``datetime.fromisoformat``.
-        5. Перетворити кожен словник доставки на ``Delivery``.
-        6. Повернути два списки в установленому порядку.
-
-    Не повертайте сирі словники: решта системи очікує ``Order`` і
-    ``Delivery`` та звертається до їхніх іменованих полів.
-    """
-    raise NotImplementedError("частина 3: напиши load_state()")
+    return orders, deliveries
